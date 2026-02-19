@@ -1,0 +1,24 @@
+Поддерживаемые метки:
+[CLAIM_NUMBER] - номер претензии
+
+[DATE] - дата претензии
+
+[CONTRACTOR_NAME] - наименование контрагента
+
+[CONTRACTOR_INN] - ИНН
+
+[CONTRACTOR_OGRN] - ОГРН
+
+[CONTRACTOR_ADDRESS] - адрес
+
+[DOCUMENTS_LIST] - список документов
+
+[DOCUMENTS_TABLE] - таблица документов (HTML)
+
+[TOTAL_AMOUNT] - общая сумма
+
+[COMPANY_NAME] - ваша компания
+
+[COMPANY_SIGNATURE] - подпись
+
+[CURRENT_DATE] - текущая дата

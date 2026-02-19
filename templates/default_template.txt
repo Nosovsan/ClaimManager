@@ -1,0 +1,13 @@
+ПРЕТЕНЗИЯ № {CLAIM_NUMBER}
+от {DATE}
+
+Кому: {CONTRACTOR_NAME}
+ИНН: {CONTRACTOR_INN}
+ОГРН: {CONTRACTOR_OGRN}
+Адрес: {CONTRACTOR_ADDRESS}
+
+Задолженность по следующим документам:
+
+{DOCUMENTS_TABLE}
+
+Общая сумма задолженности: {TOTAL_AMOUNT} руб.

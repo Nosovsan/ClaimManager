@@ -1,0 +1,158 @@
+#include "docxgenerator.h"
+#include "settings.h"
+#include <QFile>
+#include <QTextStream>
+#include <QDebug>
+#include <QDir>
+#include <QStandardPaths>
+
+DocxGenerator::DocxGenerator(QObject *parent) : QObject(parent) {}
+
+bool DocxGenerator::generateClaim(int contractorId, const QString &claimNumber,
+                                 const QDate &date, const QList<Document> &documents,
+                                 const QString &templatePath)
+{
+    Settings *settings = Settings::instance();
+
+    // Используем путь из настроек для сохранения
+    QString outputPath = settings->getClaimsOutputPath();
+    outputPath += QString("/Претензия_%1.txt").arg(claimNumber);  // временно .txt вместо .docx
+
+    QDir outputDir = QFileInfo(outputPath).dir();
+    if (!outputDir.exists()) {
+        outputDir.mkpath(".");
+    }
+
+    // Если путь к шаблону не указан, используем дефолтный из настроек
+    QString actualTemplatePath = templatePath;
+    if (actualTemplatePath.isEmpty()) {
+        QString defaultTemplate = settings->getDefaultTemplate();
+        QString templatesPath = settings->getTemplatesPath();
+        actualTemplatePath = templatesPath + "/" + defaultTemplate;
+    }
+
+    // Проверяем существование шаблона
+    if (!QFile::exists(actualTemplatePath)) {
+        qDebug() << "Template file not found:" << actualTemplatePath;
+        // Создаем простой текст как fallback
+        return generateSimpleClaim(claimNumber, date, documents, outputPath);
+    }
+
+    // Пока просто создаем текстовый файл (вместо .docx)
+    QFile file(outputPath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        qDebug() << "Cannot open file for writing:" << outputPath;
+        return false;
+    }
+
+    QTextStream stream(&file);
+    #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    stream.setCodec("UTF-8");
+    #else
+    stream.setEncoding(QStringConverter::Utf8);
+    #endif
+
+    // Генерируем содержимое
+    stream << "ПРЕТЕНЗИЯ № " << claimNumber << "\n";
+    stream << "Дата: " << date.toString("dd.MM.yyyy") << "\n\n";
+
+    stream << "Документы задолженности:\n";
+    double total = 0;
+    for (const auto &doc : documents) {
+        stream << "- " << doc.number << ": " << QString::number(doc.amount, 'f', 2) << " руб.\n";
+        total += doc.amount;
+    }
+
+    stream << "\nОбщая сумма задолженности: " << QString::number(total, 'f', 2) << " руб.\n";
+    stream << "\nТребуем погасить задолженность в течение 10 банковских дней.\n";
+
+    file.close();
+
+    qDebug() << "Claim generated:" << outputPath;
+    return true;
+}
+
+bool DocxGenerator::generateSimpleClaim(const QString &claimNumber, const QDate &date,
+                                       const QList<Document> &documents,
+                                       const QString &outputPath)
+{
+    QFile file(outputPath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        return false;
+    }
+
+    QTextStream stream(&file);
+    #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    stream.setCodec("UTF-8");
+    #else
+    stream.setEncoding(QStringConverter::Utf8);
+    #endif
+
+    stream << "ПРЕТЕНЗИЯ № " << claimNumber << "\n";
+    stream << "Дата: " << date.toString("dd.MM.yyyy") << "\n\n";
+
+    double total = 0;
+    for (const auto &doc : documents) {
+        stream << "Документ: " << doc.number << "\n";
+        stream << "Сумма: " << QString::number(doc.amount, 'f', 2) << " руб.\n\n";
+        total += doc.amount;
+    }
+
+    stream << "Итого: " << QString::number(total, 'f', 2) << " руб.\n";
+
+    file.close();
+    return true;
+}
+
+bool DocxGenerator::generateFromTemplate(const QString &templatePath, 
+                                        const QHash<QString, QString> &placeholders,
+                                        const QString &outputPath)
+{
+    QFile templateFile(templatePath);
+    if (!templateFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        qDebug() << "Cannot open template file:" << templatePath;
+        return false;
+    }
+    
+    QTextStream templateStream(&templateFile);
+    #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    templateStream.setCodec("UTF-8");
+    #else
+    templateStream.setEncoding(QStringConverter::Utf8);
+    #endif
+    QString content = templateStream.readAll();
+    templateFile.close();
+    
+    // Заменяем плейсхолдеры
+    for (auto it = placeholders.begin(); it != placeholders.end(); ++it) {
+        content.replace("{" + it.key() + "}", it.value());
+    }
+    
+    // Сохраняем результат
+    QFile outputFile(outputPath);
+    if (!outputFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        qDebug() << "Cannot open output file:" << outputPath;
+        return false;
+    }
+    
+    QTextStream outputStream(&outputFile);
+    #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    outputStream.setCodec("UTF-8");
+    #else
+    outputStream.setEncoding(QStringConverter::Utf8);
+    #endif
+    outputStream << content;
+    outputFile.close();
+    
+    return true;
+}
+
+QString DocxGenerator::replacePlaceholders(const QString &content,
+                                          const QHash<QString, QString> &data)
+{
+    QString result = content;
+    for (auto it = data.begin(); it != data.end(); ++it) {
+        result.replace("{" + it.key() + "}", it.value());
+    }
+    return result;
+}

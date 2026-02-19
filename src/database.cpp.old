@@ -1,0 +1,295 @@
+#include "database.h"
+#include "settings.h"
+
+#include <QFile>
+#include <QDir>
+#include <QMessageBox>
+#include <QStandardPaths>
+
+Database::Database(QObject *parent) : QObject(parent)
+{
+    // Просто добавляем драйвер SQLite - он уже есть в Qt
+    m_db = QSqlDatabase::addDatabase("QSQLITE");
+
+    // Получаем путь из настроек
+    Settings *settings = Settings::instance();
+    QString dbPath = settings->getDatabasePath();
+
+    // Создаем директорию если не существует
+    QFileInfo info(dbPath);
+    QDir dir = info.dir();
+    if (!dir.exists()) {
+        dir.mkpath(".");
+    }
+
+    m_db.setDatabaseName(dbPath);
+    qDebug() << "Database path:" << dbPath;
+}
+
+Database::~Database()
+{
+    if (m_db.isOpen()) {
+        m_db.close();
+    }
+}
+
+bool Database::connect()
+{
+    // Проверяем доступные драйверы
+    // qDebug() << "Available SQL drivers:" << QSqlDatabase::drivers();
+    //
+    // if (!m_db.open()) {
+    //     qDebug() << "Error opening database:" << m_db.lastError().text();
+    //     return false;
+    // }
+    //
+    // return createTables();
+
+    qDebug() << "Available SQL drivers:" << QSqlDatabase::drivers();
+
+    // Проверка драйвера
+    if (!QSqlDatabase::isDriverAvailable("QSQLITE")) {
+        qDebug() << "SQLite driver is NOT available!";
+        return false;
+    }
+
+    QString dbPath = Settings::instance()->getDatabasePath();
+    qDebug() << "Attempting to open database at:" << dbPath;
+
+    QFileInfo info(dbPath);
+    if (!info.dir().exists()) {
+        qDebug() << "Directory does not exist, trying to create:" << info.dir().path();
+        if (!info.dir().mkpath(".")) {
+            qDebug() << "Failed to create directory for database!";
+            return false;
+        }
+    }
+
+    m_db.setDatabaseName(dbPath);
+
+    if (!m_db.open()) {
+        QSqlError err = m_db.lastError();
+        qDebug() << "Failed to open database:" << err.text();
+        qDebug() << "Error driver text:" << err.driverText();
+        qDebug() << "Error database text:" << err.databaseText();
+        return false;
+    }
+
+    qDebug() << "Database opened successfully!";
+    return createTables();
+}
+
+bool Database::isConnected() const
+{
+    return m_db.isOpen();
+}
+
+bool Database::createTables()
+{
+    QSqlQuery query;
+
+    if (!query.exec("CREATE TABLE IF NOT EXISTS contractors ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+               "name TEXT NOT NULL,"
+               "inn TEXT,"
+               "ogrn TEXT,"
+               "address TEXT)")) {
+        qDebug() << "Error creating contractors table:" << query.lastError().text();
+        return false;
+               }
+
+    if (!query.exec("CREATE TABLE IF NOT EXISTS claims ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+               "contractor_id INTEGER NOT NULL,"
+               "claim_number TEXT NOT NULL,"
+               "date DATE NOT NULL,"
+               "documents_json TEXT NOT NULL,"
+               "FOREIGN KEY (contractor_id) REFERENCES contractors(id))")) {
+        qDebug() << "Error creating claims table:" << query.lastError().text();
+        return false;
+               }
+
+    if (!query.exec("CREATE TABLE IF NOT EXISTS templates ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+               "name TEXT NOT NULL,"
+               "file_path TEXT NOT NULL)")) {
+        qDebug() << "Error creating templates table:" << query.lastError().text();
+        return false;
+               }
+
+    return true;
+}
+
+bool Database::addContractor(const QString &name, const QString &inn,
+                            const QString &ogrn, const QString &address)
+{
+    QSqlQuery query;
+    query.prepare("INSERT INTO contractors (name, inn, ogrn, address) "
+                  "VALUES (:name, :inn, :ogrn, :address)");
+    query.bindValue(":name", name);
+    query.bindValue(":inn", inn);
+    query.bindValue(":ogrn", ogrn);
+    query.bindValue(":address", address);
+    
+    return query.exec();
+}
+
+bool Database::updateContractor(int id, const QString &name, const QString &inn,
+                               const QString &ogrn, const QString &address)
+{
+    QSqlQuery query;
+    query.prepare("UPDATE contractors SET name = :name, inn = :inn, "
+                  "ogrn = :ogrn, address = :address WHERE id = :id");
+    query.bindValue(":name", name);
+    query.bindValue(":inn", inn);
+    query.bindValue(":ogrn", ogrn);
+    query.bindValue(":address", address);
+    query.bindValue(":id", id);
+    
+    return query.exec();
+}
+
+bool Database::deleteContractor(int id)
+{
+    QSqlQuery query;
+    query.prepare("DELETE FROM contractors WHERE id = :id");
+    query.bindValue(":id", id);
+    
+    return query.exec();
+}
+
+QSqlQuery Database::getContractors()
+{
+    QSqlQuery query("SELECT * FROM contractors ORDER BY name");
+    return query;
+}
+
+QSqlQuery Database::getContractor(int id)
+{
+    QSqlQuery query;
+    query.prepare("SELECT * FROM contractors WHERE id = :id");
+    query.bindValue(":id", id);
+    query.exec();
+    return query;
+}
+
+Contractor Database::getContractorDetails(int id)
+{
+    QSqlQuery query = getContractor(id);
+    if (query.next()) {
+        return Contractor(
+            query.value(0).toInt(),
+            query.value(1).toString(),
+            query.value(2).toString(),
+            query.value(3).toString(),
+            query.value(4).toString()
+        );
+    }
+    return Contractor();
+}
+
+bool Database::addClaim(int contractorId, const QString &claimNumber,
+                       const QDate &date, const QString &documentsJson)
+{
+    QSqlQuery query;
+    query.prepare("INSERT INTO claims (contractor_id, claim_number, date, documents_json) "
+                  "VALUES (:contractor_id, :claim_number, :date, :documents_json)");
+    query.bindValue(":contractor_id", contractorId);
+    query.bindValue(":claim_number", claimNumber);
+    query.bindValue(":date", date.toString("yyyy-MM-dd"));
+    query.bindValue(":documents_json", documentsJson);
+    
+    return query.exec();
+}
+
+bool Database::updateClaim(int id, int contractorId, const QString &claimNumber,
+                          const QDate &date, const QString &documentsJson)
+{
+    QSqlQuery query;
+    query.prepare("UPDATE claims SET contractor_id = :contractor_id, "
+                  "claim_number = :claim_number, date = :date, "
+                  "documents_json = :documents_json WHERE id = :id");
+    query.bindValue(":contractor_id", contractorId);
+    query.bindValue(":claim_number", claimNumber);
+    query.bindValue(":date", date.toString("yyyy-MM-dd"));
+    query.bindValue(":documents_json", documentsJson);
+    query.bindValue(":id", id);
+    
+    return query.exec();
+}
+
+bool Database::deleteClaim(int id)
+{
+    QSqlQuery query;
+    query.prepare("DELETE FROM claims WHERE id = :id");
+    query.bindValue(":id", id);
+    
+    return query.exec();
+}
+
+QSqlQuery Database::getClaims()
+{
+    QSqlQuery query("SELECT * FROM claims ORDER BY date DESC");
+    return query;
+}
+
+QSqlQuery Database::getClaim(int id)
+{
+    QSqlQuery query;
+    query.prepare("SELECT * FROM claims WHERE id = :id");
+    query.bindValue(":id", id);
+    query.exec();
+    return query;
+}
+
+Claim Database::getClaimDetails(int id)
+{
+    QSqlQuery query = getClaim(id);
+    if (query.next()) {
+        Claim claim(
+            query.value(0).toInt(),
+            query.value(1).toInt(),
+            query.value(2).toString(),
+            query.value(3).toDate(),
+            QList<Document>()
+        );
+        claim.setDocumentsFromJson(query.value(4).toString());
+        return claim;
+    }
+    return Claim();
+}
+
+bool Database::addTemplate(const QString &name, const QString &filePath)
+{
+    QSqlQuery query;
+    query.prepare("INSERT INTO templates (name, file_path) "
+                  "VALUES (:name, :file_path)");
+    query.bindValue(":name", name);
+    query.bindValue(":file_path", filePath);
+    
+    return query.exec();
+}
+
+bool Database::deleteTemplate(int id)
+{
+    QSqlQuery query;
+    query.prepare("DELETE FROM templates WHERE id = :id");
+    query.bindValue(":id", id);
+    
+    return query.exec();
+}
+
+QSqlQuery Database::getTemplates()
+{
+    QSqlQuery query("SELECT * FROM templates ORDER BY name");
+    return query;
+}
+
+QSqlQuery Database::getTemplate(int id)
+{
+    QSqlQuery query;
+    query.prepare("SELECT * FROM templates WHERE id = :id");
+    query.bindValue(":id", id);
+    query.exec();
+    return query;
+}

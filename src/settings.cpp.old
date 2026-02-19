@@ -1,0 +1,231 @@
+#include "settings.h"
+#include <QApplication>
+#include <QFile>
+#include <QTextStream>
+#include <QDir>
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+#include <QStringConverter>
+#endif
+
+const QString Settings::KEY_DATABASE_PATH = "Paths/database";
+const QString Settings::KEY_TEMPLATES_PATH = "Paths/templates";
+const QString Settings::KEY_CLAIMS_OUTPUT_PATH = "Paths/claimsOutput";
+const QString Settings::KEY_DEFAULT_TEMPLATE = "General/defaultTemplate";
+const QString Settings::KEY_COMPANY_NAME = "General/companyName";
+const QString Settings::KEY_COMPANY_SIGNATURE = "General/companySignature";
+
+Settings* Settings::instance()
+{
+    static Settings instance;
+    return &instance;
+}
+
+Settings::Settings(QObject *parent)
+    : QObject(parent)
+{
+    // Всегда используем папку с программой
+    QString appDir = QApplication::applicationDirPath();
+    QString configFile = appDir + "/claims_manager.ini";
+    
+    // Создаем папку если не существует
+    QFileInfo configInfo(configFile);
+    QDir configDir = configInfo.dir();
+    if (!configDir.exists()) {
+        configDir.mkpath(".");
+    }
+    
+    m_settings = new QSettings(configFile, QSettings::IniFormat, this);
+    
+    // Загружаем настройки
+    load();
+    
+    // Создаем необходимые директории
+    ensureDirectoriesExist();
+}
+
+QString Settings::getDatabasePath() const
+{
+    QString path = m_settings->value(KEY_DATABASE_PATH, "").toString();
+    if (path.isEmpty()) {
+        path = getDefaultDatabasePath();
+    }
+    return path;
+}
+
+QString Settings::getTemplatesPath() const
+{
+    QString path = m_settings->value(KEY_TEMPLATES_PATH, "").toString();
+    if (path.isEmpty()) {
+        path = getDefaultTemplatesPath();
+    }
+    return path;
+}
+
+QString Settings::getClaimsOutputPath() const
+{
+    QString path = m_settings->value(KEY_CLAIMS_OUTPUT_PATH, "").toString();
+    if (path.isEmpty()) {
+        path = getDefaultClaimsOutputPath();
+    }
+    return path;
+}
+
+void Settings::setDatabasePath(const QString &path)
+{
+    m_settings->setValue(KEY_DATABASE_PATH, path);
+}
+
+void Settings::setTemplatesPath(const QString &path)
+{
+    m_settings->setValue(KEY_TEMPLATES_PATH, path);
+}
+
+void Settings::setClaimsOutputPath(const QString &path)
+{
+    m_settings->setValue(KEY_CLAIMS_OUTPUT_PATH, path);
+}
+
+QString Settings::getDefaultTemplate() const
+{
+    return m_settings->value(KEY_DEFAULT_TEMPLATE, "default_template.txt").toString();
+}
+
+void Settings::setDefaultTemplate(const QString &templateName)
+{
+    m_settings->setValue(KEY_DEFAULT_TEMPLATE, templateName);
+}
+
+QString Settings::getCompanyName() const
+{
+    return m_settings->value(KEY_COMPANY_NAME, "ООО 'Ваша компания'").toString();
+}
+
+void Settings::setCompanyName(const QString &name)
+{
+    m_settings->setValue(KEY_COMPANY_NAME, name);
+}
+
+QString Settings::getCompanySignature() const
+{
+    return m_settings->value(KEY_COMPANY_SIGNATURE, "Генеральный директор").toString();
+}
+
+void Settings::setCompanySignature(const QString &signature)
+{
+    m_settings->setValue(KEY_COMPANY_SIGNATURE, signature);
+}
+
+QString Settings::getDefaultDatabasePath() const
+{
+    QString appDir = QApplication::applicationDirPath();
+    QString path = appDir + "/data/claims.db";
+    
+    QFileInfo info(path);
+    QDir dir = info.dir();
+    if (!dir.exists()) {
+        dir.mkpath(".");
+    }
+    
+    return path;
+}
+
+QString Settings::getDefaultTemplatesPath() const
+{
+    QString appDir = QApplication::applicationDirPath();
+    QString path = appDir + "/templates";
+    
+    QDir dir(path);
+    if (!dir.exists()) {
+        dir.mkpath(".");
+        createDefaultTemplates(path);
+    }
+    
+    return path;
+}
+
+QString Settings::getDefaultClaimsOutputPath() const
+{
+    QString appDir = QApplication::applicationDirPath();
+    QString path = appDir + "/output";
+    
+    QDir dir(path);
+    if (!dir.exists()) {
+        dir.mkpath(".");
+    }
+    
+    return path;
+}
+
+void Settings::save()
+{
+    m_settings->sync();
+}
+
+void Settings::load()
+{
+    // Просто загружаем настройки
+}
+
+bool Settings::ensureDirectoriesExist() const
+{
+    bool allOk = true;
+    
+    QString dbPath = getDatabasePath();
+    QFileInfo dbInfo(dbPath);
+    QDir dbDir = dbInfo.dir();
+    if (!dbDir.exists()) {
+        allOk = dbDir.mkpath(".");
+    }
+    
+    QString templatesPath = getTemplatesPath();
+    QDir templatesDir(templatesPath);
+    if (!templatesDir.exists()) {
+        allOk = allOk && templatesDir.mkpath(".");
+        const_cast<Settings*>(this)->createDefaultTemplates(templatesPath);
+    }
+    
+    QString outputPath = getClaimsOutputPath();
+    QDir outputDir(outputPath);
+    if (!outputDir.exists()) {
+        allOk = allOk && outputDir.mkpath(".");
+    }
+    
+    return allOk;
+}
+
+void Settings::createDefaultTemplates(const QString &path) const
+{
+    createDefaultTxtTemplate(path);
+}
+
+void Settings::createDefaultTxtTemplate(const QString &path) const
+{
+    QString templateContent = 
+        "ПРЕТЕНЗИЯ № [CLAIM_NUMBER]\n"
+        "от [DATE]\n\n"
+        "Кому: [CONTRACTOR_NAME]\n"
+        "ИНН: [CONTRACTOR_INN]\n"
+        "ОГРН: [CONTRACTOR_OGRN]\n"
+        "Адрес: [CONTRACTOR_ADDRESS]\n\n"
+        "Документы:\n[DOCUMENTS_LIST]\n\n"
+        "Общая сумма задолженности: [TOTAL_AMOUNT] руб.\n\n"
+        "Требуем погасить задолженность в течение 10 банковских дней.\n\n"
+        "[COMPANY_NAME]\n"
+        "[COMPANY_SIGNATURE]\n"
+        "[CURRENT_DATE]";
+    
+    QString filePath = path + "/default_template.txt";
+    QFile file(filePath);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QTextStream stream(&file);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+        stream.setCodec("UTF-8");
+#else
+        stream.setEncoding(QStringConverter::Utf8);
+#endif
+        stream << templateContent;
+        file.close();
+        qDebug() << "Создан шаблон по умолчанию:" << filePath;
+    }
+}
