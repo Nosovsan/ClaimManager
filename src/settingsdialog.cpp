@@ -1,4 +1,5 @@
 #include "settingsdialog.h"
+#include "ui_settingsdialog.h"  // ← Это сгенерированный заголовок
 #include "settings.h"
 
 #include <QFileDialog>
@@ -7,7 +8,7 @@
 
 SettingsDialog::SettingsDialog(QWidget *parent)
     : QDialog(parent)
-    , ui(new Ui::SettingsDialog)
+    , ui(new Ui::SettingsDialog)  // создаём UI
 {
     ui->setupUi(this);
     loadSettings();
@@ -16,7 +17,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
 
 SettingsDialog::~SettingsDialog()
 {
-    delete ui;
+    delete ui;  // освобождаем память
 }
 
 void SettingsDialog::loadSettings()
@@ -24,7 +25,7 @@ void SettingsDialog::loadSettings()
     Settings *settings = Settings::instance();
     ui->editDatabasePath->setText(settings->getDatabasePath());
     ui->editTemplatesPath->setText(settings->getTemplatesPath());
-    ui->editOutputPath->setText(settings->getClaimsOutputPath()); // ← editOutputPath!
+    ui->editOutputPath->setText(settings->getClaimsOutputPath());
     ui->editDefaultTemplate->setText(settings->getDefaultTemplate());
     ui->editCompanyName->setText(settings->getCompanyName());
     ui->editCompanySignature->setText(settings->getCompanySignature());
@@ -59,7 +60,6 @@ void SettingsDialog::setupConnections()
 
 void SettingsDialog::accept()
 {
-    // Проверим доступность путей
     if (!QDir().mkpath(ui->editDatabasePath->text())) {
         QMessageBox::warning(this, "Ошибка", "Не удалось создать путь к базе данных:\n" + ui->editDatabasePath->text());
         return;
@@ -75,12 +75,10 @@ void SettingsDialog::accept()
         return;
     }
 
-    // Сохраняем настройки
     Settings *settings = Settings::instance();
-
     settings->setDatabasePath(ui->editDatabasePath->text());
     settings->setTemplatesPath(ui->editTemplatesPath->text());
-    settings->setClaimsOutputPath(ui->editOutputPath->text()); // ← editOutputPath!
+    settings->setClaimsOutputPath(ui->editOutputPath->text());
     settings->setDefaultTemplate(ui->editDefaultTemplate->text());
     settings->setCompanyName(ui->editCompanyName->text());
     settings->setCompanySignature(ui->editCompanySignature->text());

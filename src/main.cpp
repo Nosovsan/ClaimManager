@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QDebug>
 #include <QLibraryInfo>
+#include <QSqlDatabase>  // ← Добавить эту строку
 
 int main(int argc, char *argv[])
 {

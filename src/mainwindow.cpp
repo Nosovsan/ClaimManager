@@ -95,8 +95,7 @@ void MainWindow::loadContractors()
     }
 }
 
-void MainWindow::loadClaims()
-{
+void MainWindow::loadClaims() {
     auto query = m_database->getClaims();
 
     ui->tableClaims->clearContents();
@@ -143,6 +142,18 @@ void MainWindow::loadClaims()
 
         row++;
     }
+}
+
+void MainWindow::clearClaimForm()
+{
+    ui->editClaimNumber->clear();
+    ui->comboContractor->setCurrentIndex(-1);
+    ui->editClaimDate->setDate(QDate::currentDate());
+
+    // Очищаем таблицу документов
+    ui->tableDocuments->setRowCount(0);
+    ui->tableDocuments->insertRow(0);  // при необходимости — добавляем пустую строку
+    updateTotalAmount();  // обновляем сумму (должна стать 0)
 }
 
 void MainWindow::loadTemplatesTable()
@@ -297,4 +308,21 @@ QString MainWindow::generateHtmlTable(const QList<Document> &documents)
 
     table += "</table>";
     return table;
+}
+
+void MainWindow::updateTotalAmount()
+{
+    double total = 0.0;
+    for (int row = 0; row < ui->tableDocuments->rowCount(); ++row) {
+        QTableWidgetItem *item = ui->tableDocuments->item(row, 1); // сумма в колонке 1
+        if (item && !item->text().isEmpty()) {
+            bool ok;
+            double amount = item->text().toDouble(&ok);
+            if (ok) {
+                total += amount;
+            }
+        }
+    }
+    // Можно вывести в статусбар или отдельное поле, если есть
+    // Например: ui->labelTotalAmount->setText(QString::number(total, 'f', 2));
 }

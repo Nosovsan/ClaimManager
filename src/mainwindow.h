@@ -36,6 +36,8 @@ private:
     // Новый метод
     QString generateHtmlTable(const QList<Document> &documents);
 
+    void clearClaimForm();
+
     Ui::MainWindow *ui;
     Database *m_database;
     Settings *m_settings;
