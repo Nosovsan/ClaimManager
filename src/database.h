@@ -17,6 +17,8 @@ public:
     QSqlQuery getContractor(int id);
     QSqlQuery getTemplates();
     bool addClaim(int contractorId, const QString &claimNumber, const QDate &date, const QString &documentsJson);
+    QSqlDatabase getDatabase() const { return m_db; }
+    // bool addTestContractor();
 
 private:
     void createTables();

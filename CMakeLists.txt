@@ -4,17 +4,17 @@ project(ClaimsManager)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# 🔥 ВАЖНО: включаем автоматическую обработку UI файлов
+# Включаем автоматическую генерацию
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)   # ← Генерирует ui_*.h из .ui
 set(CMAKE_AUTORCC ON)
 
-# Путь к Qt (настройте под себя)
+# Укажите путь к Qt (настройте под свой путь!)
 set(CMAKE_PREFIX_PATH "C:/Qt/6.10.2/mingw_64")
 
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Sql)
 
-# Исходные файлы
+# Источники
 set(SOURCES
     src/main.cpp
     src/mainwindow.cpp
@@ -23,7 +23,6 @@ set(SOURCES
     src/document.cpp
     src/contractor.cpp
     src/template.cpp
-    src/docxgenerator.cpp
     src/docxreplacer.cpp
     src/settings.cpp
     src/settingsdialog.cpp
@@ -36,16 +35,15 @@ set(HEADERS
     src/document.h
     src/contractor.h
     src/template.h
-    src/docxgenerator.h
     src/docxreplacer.h
     src/settings.h
     src/settingsdialog.h
 )
 
-# 🔥 Добавляем .ui файлы — без этого ui_settingsdialog.h не генерируется!
+# Только .ui файлы (не .h!) — CMake сам найдёт и обработает
 set(FORMS
-    ui/mainwindow.ui
-    ui/settingsdialog.ui
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/mainwindow.ui
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/settingsdialog.ui
 )
 
 # Создаём приложение
@@ -59,5 +57,5 @@ if(MINGW)
     target_link_libraries(ClaimsManager PRIVATE -lwinmm -lws2_32)
 endif()
 
-# Без консоли (окно без черного терминала)
+# Без консоли
 set_target_properties(ClaimsManager PROPERTIES WIN32_EXECUTABLE TRUE)

@@ -127,3 +127,12 @@ bool Database::addClaim(int contractorId, const QString &claimNumber, const QDat
     }
     return true;
 }
+
+// bool Database::addTestContractor()
+// {
+//     QSqlQuery query(m_db);
+//     return query.exec(R"(
+//         INSERT INTO contractors (name, inn, ogrn, address)
+//         VALUES ('ООО "Ромашка"', '1234567890', '1234567890123', 'г. Москва, ул. Ленина, д. 1')
+//     )");
+// }

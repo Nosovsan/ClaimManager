@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QApplication>
 
 Settings* Settings::m_instance = nullptr;
 
@@ -75,41 +76,47 @@ void Settings::ensureDirectoriesExist()
     QDir().mkpath(m_databasePath.left(m_databasePath.lastIndexOf('/')));
     QDir().mkpath(m_templatesPath);
     QDir().mkpath(m_claimsOutputPath);
+    QDir().mkpath(QApplication::applicationDirPath() + "/config");  // для settings.json
 }
 
 QString Settings::settingsFilePath() const
 {
-    QString configDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    QDir().mkpath(configDir);
-    return configDir + "/settings.json";
+    // QString configDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    // QDir().mkpath(configDir);
+    // return configDir + "/settings.json";
+    return QApplication::applicationDirPath() + "/config/settings.json";
 }
 
 // === Геттеры с fallback ===
 
 QString Settings::getDatabasePath() const
 {
-    QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(dataDir);
-    return dataDir + "/claims.db";
+    // QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    // QDir().mkpath(dataDir);
+    // return dataDir + "/claims.db";
+    return QApplication::applicationDirPath() + "/data";
 }
 
 QString Settings::getTemplatesPath() const
 {
-    QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/ClaimManager/templates";
-    QDir().mkpath(path);
-    return path;
+    // QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/ClaimManager/templates";
+    // QDir().mkpath(path);
+    // return path;
+    return QApplication::applicationDirPath() + "/templates";
 }
 
 QString Settings::getDefaultTemplate() const
 {
     return m_defaultTemplate;
+
 }
 
 QString Settings::getClaimsOutputPath() const
 {
-    QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/ClaimManager/claims";
-    QDir().mkpath(path);
-    return path;
+    // QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/ClaimManager/claims";
+    // QDir().mkpath(path);
+    // return path;
+    return QApplication::applicationDirPath() + "/output";
 }
 
 QString Settings::getCompanyName() const

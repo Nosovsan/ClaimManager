@@ -22,8 +22,12 @@ public:
 
 private slots:
     void on_btnCreateClaim_clicked();
+    void on_actionSettings_triggered();
+    void on_btnSettings_clicked();
 
-    // другие слоты...
+    void on_btnTestDb_clicked();
+
+    // void on_btnTest_clicked();
 
 private:
     void setupDatabase();

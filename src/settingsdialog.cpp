@@ -37,7 +37,8 @@ void SettingsDialog::setupConnections()
         QString dir = QFileDialog::getExistingDirectory(this, "Выберите папку для базы данных",
                                                         ui->editDatabasePath->text());
         if (!dir.isEmpty()) {
-            ui->editDatabasePath->setText(QDir(dir).filePath("claims.db"));
+            // ui->editDatabasePath->setText(QDir(dir).filePath("claims.db"));
+            ui->editDatabasePath->setText(dir);
         }
     });
 

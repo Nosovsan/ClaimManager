@@ -4,6 +4,7 @@
 #include "settings.h"
 #include "docxreplacer.h"
 #include "claim.h"
+#include "settingsdialog.h"
 
 #include <QMessageBox>
 #include <QFileDialog>
@@ -13,6 +14,7 @@
 #include <QDesktopServices>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSqlError>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -54,17 +56,35 @@ void MainWindow::setupDatabase()
             "Не удалось подключиться к базе данных!\n"
             "Проверьте настройки и права доступа.");
     }
+
+//     QSqlQuery checkQuery(m_database->m_db);
+//     checkQuery.exec("SELECT COUNT(*) FROM contractors");
+//     if (checkQuery.next() && checkQuery.value(0).toInt() == 0) {
+//         QSqlQuery insertQuery(m_database->m_db);
+//         insertQuery.exec(R"(
+//         INSERT INTO contractors (name, inn, ogrn, address)
+//         VALUES ('ООО "Ромашка"', '1234567890', '1234567890123', 'г. Москва, ул. Ленина, д. 1')
+//     )");
+//         qDebug() << "Тестовый контрагент добавлен автоматически";
+//     }
 }
 
 void MainWindow::setupConnections()
 {
     connect(ui->tableDocuments, &QTableWidget::itemChanged,
             this, &MainWindow::updateTotalAmount);
+    // Подключаем действие "Настройки"
+    connect(ui->actionSettings, &QAction::triggered, this, &MainWindow::on_actionSettings_triggered);
 }
 
 void MainWindow::loadContractors()
 {
     auto query = m_database->getContractors();
+
+    if (!query.isActive()) {
+        qWarning() << "Query failed:" << query.lastError().text();
+        return;
+    }
 
     ui->tableContractors->clearContents();
     ui->tableContractors->setRowCount(0);
@@ -72,6 +92,8 @@ void MainWindow::loadContractors()
 
     int row = 0;
     while (query.next()) {
+        qDebug() << "Loading contractor:" << query.value(1).toString(); // отладка
+
         ui->tableContractors->insertRow(row);
 
         QTableWidgetItem *idItem = new QTableWidgetItem(QString::number(query.value(0).toInt()));
@@ -92,6 +114,10 @@ void MainWindow::loadContractors()
 
         ui->comboContractor->addItem(name, query.value(0).toInt());
         row++;
+    }
+
+    if (row == 0) {
+        qDebug() << "No contractors found in database.";
     }
 }
 
@@ -325,4 +351,47 @@ void MainWindow::updateTotalAmount()
     }
     // Можно вывести в статусбар или отдельное поле, если есть
     // Например: ui->labelTotalAmount->setText(QString::number(total, 'f', 2));
+}
+
+void MainWindow::on_actionSettings_triggered()
+{
+    SettingsDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        // Настройки уже сохранены внутри SettingsDialog::accept()
+        qDebug() << "Настройки обновлены";
+    }
+}
+
+void MainWindow::on_btnSettings_clicked()
+{
+    SettingsDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        qDebug() << "Настройки обновлены";
+        loadClaims();  // обновить список после изменения путей
+    }
+}
+
+void MainWindow::on_btnTestDb_clicked()
+{
+    // Проверим, есть ли уже контрагенты
+    auto query = m_database->getContractors();
+    if (query.next()) {
+        QMessageBox::information(this, "База не пуста", "В базе уже есть данные.");
+        return;
+    }
+
+    // Используем публичный метод
+    QSqlQuery q(m_database->getDatabase());
+
+    bool ok = q.exec(R"(
+        INSERT INTO contractors (name, inn, ogrn, address)
+        VALUES ('ООО "Ромашка"', '1234567890', '1234567890123', 'г. Москва, ул. Ленина, д. 1')
+    )");
+
+    if (ok) {
+        QMessageBox::information(this, "Готово", "Тестовый контрагент добавлен!");
+        loadContractors();
+    } else {
+        QMessageBox::warning(this, "Ошибка", "Не удалось добавить тестовые данные:\n" + q.lastError().text());
+    }
 }
